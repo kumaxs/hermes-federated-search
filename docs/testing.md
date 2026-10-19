@@ -1,6 +1,6 @@
 # Running the tests
 
-The repository ships a single pytest suite: **117 tests** (91 for the federated
+The repository ships a single pytest suite: **120 tests** (94 for the federated
 search provider, 26 for the desktop widget — the widget tests spawn
 `node tests/widget_harness.cjs` internally).
 
@@ -77,7 +77,7 @@ PYTHONDONTWRITEBYTECODE=1 python -m pytest tests/test_desktop_widget.py -q -p no
 ## Expected output
 
 ```
-117 passed in 2.65s
+120 passed in 2.3s
 ```
 
 (The count grows as tests are added. A regression prints each failing test
@@ -99,6 +99,39 @@ errors or a batch of identical failure messages — see below.)
   installed. Run `pip install -r requirements-dev.txt`.
 - **The desktop widget tests fail with a `node`-related error** — Node.js is
   not on PATH. Install Node.js (v22 tested) and re-run.
+- **`2 failed, 118 passed`, the failures being
+  `TestProviderIdentity::test_is_available_no_config` and
+  `TestConfigReading::test_read_config_no_federated`** — a leak from the host
+  configuration, not a regression. Both tests assert the "no federated
+  configuration" premise, and both read the process-level Hermes config
+  (`HERMES_HOME` → `$HERMES_HOME/config.yaml`, default `~/.hermes/config.yaml`)
+  with no test-level isolation. When that config contains a federated section —
+  `web.federated`, or `plugins.entries.hermes-federated-search.settings` —
+  `is_available()` returns `True` and `_read_config()` returns the real
+  mapping, so both assertions fail. Run the suite from a clean environment
+  instead of a Hermes-configured shell:
+
+  ```
+  env -i HOME="$HOME" PATH="$PATH" PYTHONPATH="$PYTHONPATH" \
+    PYTHONDONTWRITEBYTECODE=1 python -m pytest tests -q -p no:cacheprovider
+  ```
+
+  or keep the shell and point `HERMES_HOME` at an empty directory:
+
+  ```
+  HERMES_HOME="$(mktemp -d)" PYTHONDONTWRITEBYTECODE=1 \
+    python -m pytest tests -q -p no:cacheprovider
+  ```
+
+  Both forms print `120 passed`: the first drops every Hermes variable, the
+  second only the leaked config. To reproduce the failure deliberately, point
+  `HERMES_HOME` at a Hermes home whose `config.yaml` has a federated section,
+  e.g.:
+
+  ```
+  HERMES_HOME=~/.hermes/profiles/dev PYTHONDONTWRITEBYTECODE=1 \
+    python -m pytest tests -q -p no:cacheprovider
+  ```
 
 ## Continuous integration
 
@@ -113,7 +146,7 @@ full suite on every push and on every pull request:
 
 Where to see it: the repository's Actions tab → workflow `tests`, or the
 checks block on any pull request. Green signal: the run is green and the log
-ends with `117 passed`. Red signal: the run fails with the failing tests and
+ends with `120 passed`. Red signal: the run fails with the failing tests and
 their summaries in the log.
 
 To make it a merge gate, enable branch protection on the default branch and
