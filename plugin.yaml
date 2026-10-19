@@ -50,7 +50,7 @@ config_schema:
     type: dict
     default: {}
     label: LLM ranking (ranker)
-    description: "provider/model are written by the card editor; existing keys such as prompt are preserved; rerank requests always set reasoning_effort=off (model thinking off)"
+    description: "provider/model/prompt are written by the card editor (prompt is optional; empty = the built-in default); other existing keys are preserved; rerank requests always set reasoning_effort=off (model thinking off)"
   ui_language:
     type: str
     choices: [en, zh]
