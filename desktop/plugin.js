@@ -37,7 +37,7 @@ const PLUGIN_KEY = "hermes-federated-search";
 // loads the widget from the CLIENT machine while the gateway runs the agent
 // half, so the two halves can genuinely be different builds.
 // `tests/test_desktop_widget.py` fails the build when they drift.
-const WIDGET_VERSION = "1.1.3";
+const WIDGET_VERSION = "1.1.4";
 
 // The built-in rerank system prompt — the provider's unconfigured branch
 // (provider.py::_rank_results). The rerank-prompt box shows it as the
