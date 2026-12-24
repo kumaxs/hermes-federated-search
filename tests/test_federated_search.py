@@ -6,6 +6,7 @@ import contextvars
 import json
 import os
 import sys
+import types
 from pathlib import Path
 from typing import Any, Dict
 from unittest.mock import MagicMock, patch
@@ -1053,6 +1054,59 @@ class TestContextPropagation:
         assert result["success"] is True
         # Both workers must observe the caller's context value.
         assert seen == ["ACTIVE", "ACTIVE"]
+
+
+class TestInterruptImportCompatibility:
+    """hermes-agent >= 0.23.6 merged tools.interrupt into tools.context.
+
+    The host left no compatibility shim (upstream 9c5fe135c6): an unconditional
+    ``from tools.interrupt import is_interrupted`` made every search() call
+    fail with "No module named 'tools.interrupt'" on the newer host.
+    """
+
+    @staticmethod
+    def _fake_tools(monkeypatch):
+        tools_pkg = types.ModuleType("tools")
+        tools_pkg.__path__ = []
+        monkeypatch.setitem(sys.modules, "tools", tools_pkg)
+        return tools_pkg
+
+    def test_prefers_tools_context_when_available(self, monkeypatch) -> None:
+        from provider import _resolve_is_interrupted
+
+        self._fake_tools(monkeypatch)
+        ctx_mod = types.ModuleType("tools.context")
+        ctx_mod.is_interrupted = lambda: False
+        int_mod = types.ModuleType("tools.interrupt")
+        int_mod.is_interrupted = lambda: True
+        monkeypatch.setitem(sys.modules, "tools.context", ctx_mod)
+        monkeypatch.setitem(sys.modules, "tools.interrupt", int_mod)
+
+        assert _resolve_is_interrupted() is ctx_mod.is_interrupted
+
+    def test_falls_back_to_tools_interrupt_on_old_hosts(self, monkeypatch) -> None:
+        from provider import _resolve_is_interrupted
+
+        self._fake_tools(monkeypatch)
+        int_mod = types.ModuleType("tools.interrupt")
+        int_mod.is_interrupted = lambda: True
+        monkeypatch.setitem(sys.modules, "tools.context", None)
+        monkeypatch.setitem(sys.modules, "tools.interrupt", int_mod)
+
+        assert _resolve_is_interrupted() is int_mod.is_interrupted
+
+    def test_search_does_not_require_tools_interrupt(self, monkeypatch) -> None:
+        """The #13 repro: search() must run with tools.interrupt missing."""
+        self._fake_tools(monkeypatch)
+        ctx_mod = types.ModuleType("tools.context")
+        ctx_mod.is_interrupted = lambda: False
+        monkeypatch.setitem(sys.modules, "tools.context", ctx_mod)
+        monkeypatch.setitem(sys.modules, "tools.interrupt", None)
+
+        with patch("provider._read_config", return_value=None):
+            result = FederatedSearchProvider().search("q", limit=3)
+
+        assert result == {"success": False, "error": "federated search not configured"}
 
 
 # ---------------------------------------------------------------------------

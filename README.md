@@ -545,6 +545,11 @@ v1.0.0 base plus the phase-2 and phase-3 improvements:
   which defaults to thinking) cannot spend the small output budget on hidden
   reasoning; the pin is stated in the card UI and the `plugin.yaml` ranker
   description, and documented in README + `docs/agent-config.md`.
+- **Included (v1.1.3):** the interrupt check uses a dual-path import —
+  `tools.context.is_interrupted` on hermes-agent >= 0.23.6 (where
+  `tools.interrupt` was merged into it) and `tools.interrupt` on older hosts;
+  `search()` no longer fails with `No module named 'tools.interrupt'` on new
+  hosts.
 - **Not included:** multi-card on registered providers (host interface takes
   no key) and direct credential-pool (`auth.json`) consumption — future
   increments; per-backend `timeout` / `weight` / `result_limit` —
