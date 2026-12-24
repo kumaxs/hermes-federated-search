@@ -190,6 +190,20 @@ def _get_registered_provider(name: str) -> Optional[WebSearchProvider]:
         return None
 
 
+def _resolve_is_interrupted():
+    """Return the host's interrupt predicate across hermes-agent versions.
+
+    hermes-agent >= 0.23.6 merged ``tools.interrupt`` into ``tools.context``
+    (upstream 9c5fe135c6) without a compatibility shim; older hosts only have
+    ``tools.interrupt``. Try the new module first, fall back for old hosts.
+    """
+    try:
+        from tools.context import is_interrupted
+    except ImportError:
+        from tools.interrupt import is_interrupted
+    return is_interrupted
+
+
 # ---------------------------------------------------------------------------
 # Config validation
 # ---------------------------------------------------------------------------
@@ -1001,7 +1015,7 @@ class FederatedSearchProvider(WebSearchProvider):
 
     def search(self, query: str, limit: int = 5) -> Dict[str, Any]:
         try:
-            from tools.interrupt import is_interrupted
+            is_interrupted = _resolve_is_interrupted()
             if is_interrupted():
                 return {"success": False, "error": "Interrupted"}
 
